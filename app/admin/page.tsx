@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { RevenueChart } from "@/components/dashboard/revenue-chart";
 import { StatsGrid } from "@/components/dashboard/stats-grid";
 import { authOptions } from "@/lib/auth";
-import { env, integrations } from "@/lib/env";
+import { integrations } from "@/lib/env";
 import { getDashboardData } from "@/services/dashboard.service";
 import { getGalleryData } from "@/services/gallery.service";
 import { getShopData } from "@/services/shop.service";
@@ -95,7 +95,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         overview={overview}
         initialTab={params.tab}
         demoMode={!integrations.databaseEnabled}
-        uploadEnabled={Boolean(env.uploadThingToken)}
+        uploadEnabled={integrations.uploadThingEnabled}
         currentUserId={session.user.id}
         orders={dashboard.orders}
         artworks={gallery.artworks}
