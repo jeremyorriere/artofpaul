@@ -15,7 +15,7 @@ export const env = {
 
 export const integrations = {
   stripeEnabled: Boolean(env.stripeSecretKey),
-  uploadThingEnabled: Boolean(env.uploadThingToken && env.uploadThingAppId),
+  uploadThingEnabled: Boolean(env.uploadThingToken),
   databaseEnabled: Boolean(env.databaseUrl) && !env.isDemoMode,
 };
 
