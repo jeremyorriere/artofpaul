@@ -1,13 +1,15 @@
 import { z } from "zod";
 
+const normalizedEmail = z.string().trim().toLowerCase().email("Email invalide.");
+
 export const signInSchema = z.object({
-  email: z.email("Email invalide."),
+  email: normalizedEmail,
   password: z.string().min(6, "Mot de passe trop court."),
 });
 
 export const signUpSchema = z.object({
   name: z.string().min(2, "Le nom est requis."),
-  email: z.email("Email invalide."),
+  email: normalizedEmail,
   password: z.string().min(6, "Mot de passe trop court."),
 });
 

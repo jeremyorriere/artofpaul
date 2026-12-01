@@ -14,7 +14,9 @@ export default function SignInPage() {
       <div className="space-y-5">
         <p className="text-sm uppercase tracking-[0.35em] text-stone-500">Espace client</p>
         <h1 className="text-4xl font-semibold tracking-tight text-stone-950">Suivez vos commandes, téléchargez vos fichiers et retrouvez votre historique.</h1>
-        <p className="text-lg leading-8 text-stone-600">Compte démo : client@artofpaul.fr / demo1234 — Admin : admin@artofpaul.fr / demo1234</p>
+        {process.env.NODE_ENV !== "production" ? (
+          <p className="text-lg leading-8 text-stone-600">Compte démo : client@artofpaul.fr / demo1234 — Admin : admin@artofpaul.fr / demo1234</p>
+        ) : null}
         <div className="flex gap-4 text-sm text-stone-600">
           <Link href="/sign-up" className="underline underline-offset-4">Créer un compte</Link>
           <Link href="/forgot-password" className="underline underline-offset-4">Mot de passe oublié</Link>
@@ -24,4 +26,3 @@ export default function SignInPage() {
     </Container>
   );
 }
-

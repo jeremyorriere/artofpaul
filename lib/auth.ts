@@ -1,6 +1,7 @@
 import type { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { env } from "@/lib/env";
+import { AppError } from "@/lib/errors";
 import { signInSchema } from "@/schemas/auth";
 import { UserRepository } from "@/repositories/user.repository";
 
@@ -22,7 +23,17 @@ export const authOptions: NextAuthOptions = {
       async authorize(credentials) {
         const parsed = signInSchema.safeParse(credentials);
         if (!parsed.success) return null;
-        return userRepository.verifyCredentials(parsed.data.email, parsed.data.password);
+
+        try {
+          return await userRepository.verifyCredentials(parsed.data.email, parsed.data.password);
+        } catch (error) {
+          if (error instanceof AppError && error.code === "DATABASE_UNAVAILABLE") {
+            throw new Error("DatabaseUnavailable");
+          }
+
+          console.error("Sign-in failed", error);
+          throw new Error("SignInFailed");
+        }
       },
     }),
   ],

@@ -9,8 +9,11 @@ type PrismaClientLike = {
 
 declare global {
   var prismaGlobal: PrismaClientLike | null | undefined;
-  var prismaUnavailable: boolean | undefined;
+  var prismaUnavailableUntil: number | undefined;
 }
+
+// En production (ex. Neon qui se réveille) on retente vite ; en local on ne ré-essaie pas à chaque requête.
+const RETRY_AFTER_MS = process.env.NODE_ENV === "production" ? 5_000 : Number.POSITIVE_INFINITY;
 
 function createPrismaClient(): PrismaClientLike | null {
   return new PrismaClient({ log: ["error", "warn"] }) as unknown as PrismaClientLike;
@@ -45,7 +48,7 @@ export async function withPrismaFallback<T>(
   operation: () => Promise<T>,
   fallback: () => T | Promise<T>,
 ): Promise<T> {
-  if (!prisma || globalThis.prismaUnavailable) {
+  if (!prisma || (globalThis.prismaUnavailableUntil ?? 0) > Date.now()) {
     return await fallback();
   }
 
@@ -53,8 +56,8 @@ export async function withPrismaFallback<T>(
     return await operation();
   } catch (error) {
     if (isDatabaseUnavailableError(error)) {
-      globalThis.prismaUnavailable = true;
-      console.warn("Database unavailable, switching to demo fallback.");
+      globalThis.prismaUnavailableUntil = Date.now() + RETRY_AFTER_MS;
+      console.warn("Database unavailable, switching to demo fallback.", (error as { message?: string }).message);
       return await fallback();
     }
 

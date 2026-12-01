@@ -24,7 +24,11 @@ async function main() {
   const [adminUser, customerUser] = await Promise.all([
     prisma.user.upsert({
       where: { email: adminEmail },
-      update: {},
+      update: {
+        name: "Paul Atelier",
+        passwordHash: adminPasswordHash,
+        roleId: adminRole.id,
+      },
       create: {
         name: "Paul Atelier",
         email: adminEmail,
@@ -334,4 +338,3 @@ main()
   .finally(async () => {
     await prisma.$disconnect();
   });
-

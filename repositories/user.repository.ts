@@ -9,9 +9,11 @@ const DEMO_PASSWORD = "demo1234";
 export class UserRepository {
   async verifyCredentials(email: string, password: string) {
     const demoFallback = () => {
-      if (process.env.NODE_ENV === "production") return null;
+      if (process.env.NODE_ENV === "production") {
+        throw new AppError("Base de données indisponible.", 503, "DATABASE_UNAVAILABLE");
+      }
 
-      const user = users.find((item) => item.email === email);
+      const user = users.find((item) => item.email.toLowerCase() === email.toLowerCase());
       if (!user || password !== DEMO_PASSWORD) return null;
 
       return {
@@ -24,8 +26,8 @@ export class UserRepository {
 
     return withPrismaFallback(
       async () => {
-        const user = await prisma!.user.findUnique({
-          where: { email },
+        const user = await prisma!.user.findFirst({
+          where: { email: { equals: email, mode: "insensitive" } },
           include: { role: true },
         });
 

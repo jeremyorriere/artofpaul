@@ -12,6 +12,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
+const signInErrors: Record<string, string> = {
+  CredentialsSignin: "Email ou mot de passe incorrect.",
+  DatabaseUnavailable: "La base de données ne répond pas. Réessayez dans quelques secondes.",
+};
+
 export function SignInForm() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -21,16 +26,22 @@ export function SignInForm() {
 
   const onSubmit = form.handleSubmit(async (values) => {
     setLoading(true);
-    const result = await signIn("credentials", { ...values, redirect: false });
-    setLoading(false);
 
-    if (result?.error) {
-      toast.error("Identifiants invalides. Utilisez client@artofpaul.fr / demo1234");
-      return;
+    try {
+      const result = await signIn("credentials", { ...values, redirect: false });
+
+      if (result?.error) {
+        toast.error(signInErrors[result.error] ?? "Connexion impossible pour le moment. Réessayez dans un instant.");
+        return;
+      }
+
+      toast.success("Connexion réussie");
+      router.push("/compte");
+    } catch {
+      toast.error("Connexion impossible pour le moment. Réessayez dans un instant.");
+    } finally {
+      setLoading(false);
     }
-
-    toast.success("Connexion réussie");
-    router.push("/compte");
   });
 
   return (
@@ -141,4 +152,3 @@ export function ForgotPasswordForm() {
     </Card>
   );
 }
-
