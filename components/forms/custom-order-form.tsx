@@ -18,6 +18,7 @@ import type { PricingRuleRecord } from "@/types/app";
 
 interface CustomOrderFormProps {
   pricingRules: PricingRuleRecord[];
+  defaultDrawingType?: CustomOrderInput["drawingType"];
 }
 
 const drawingTypeOptions = [
@@ -56,13 +57,13 @@ function FieldError({ message }: Readonly<{ message?: string }>) {
   return <p className="mt-2 text-sm text-rose-600">{message}</p>;
 }
 
-export function CustomOrderForm({ pricingRules }: Readonly<CustomOrderFormProps>) {
+export function CustomOrderForm({ pricingRules, defaultDrawingType }: Readonly<CustomOrderFormProps>) {
   const [submitting, setSubmitting] = useState(false);
   const [uploadedFiles, setUploadedFiles] = useState<string[]>([]);
   const form = useForm<CustomOrderInput>({
     resolver: zodResolver(customOrderSchema) as Resolver<CustomOrderInput>,
     defaultValues: {
-      drawingType: "Portrait",
+      drawingType: defaultDrawingType ?? "Portrait",
       format: "A4",
       support: "PAPIER_PREMIUM",
       peopleCount: 1,

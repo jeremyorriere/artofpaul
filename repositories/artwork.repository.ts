@@ -7,6 +7,7 @@ type ArtworkRecord = {
   id: string;
   title: string;
   slug: string;
+  description: string | null;
   coverImage: string;
   tags: string[];
   featured: boolean;
@@ -37,6 +38,7 @@ export class ArtworkRepository {
           category: record.category.name as ArtworkCard["category"],
           tags: record.tags,
           year: record.createdAt.getFullYear(),
+          description: record.description ?? undefined,
           featured: record.featured,
         }));
       },

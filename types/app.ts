@@ -35,6 +35,7 @@ export interface ArtworkCard {
   category: ArtworkCategory;
   tags: string[];
   year: number;
+  description?: string;
   featured?: boolean;
 }
 

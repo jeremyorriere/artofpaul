@@ -16,8 +16,8 @@ export default async function BoutiquePage() {
     <Container className="space-y-10 py-14 lg:py-20">
       <SectionHeading
         eyebrow="Boutique"
-        title="Dessins disponibles, éditions prêtes à offrir et collections premium."
-        description="Filtrez, recherchez et ajoutez au panier vos œuvres préférées en quelques clics."
+        title="Les dessins de l’atelier, prêts à trouver leur place chez vous."
+        description="Choisissez une catégorie, triez, et ajoutez vos coups de cœur au panier."
       />
       <ShopGrid products={products} />
     </Container>

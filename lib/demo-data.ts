@@ -27,6 +27,7 @@ export const artworks: ArtworkCard[] = [
     category: "Portrait",
     tags: ["fusain", "peau", "émotion"],
     year: 2026,
+    description: "Portrait au fusain et rehauts dorés.",
     featured: true,
   },
   {
@@ -37,6 +38,7 @@ export const artworks: ArtworkCard[] = [
     category: "Animal",
     tags: ["loup", "crayon", "texture"],
     year: 2026,
+    description: "Portrait animalier détaillé sur papier premium.",
     featured: true,
   },
   {
@@ -47,6 +49,7 @@ export const artworks: ArtworkCard[] = [
     category: "Paysage",
     tags: ["aquarelle", "urbain", "lumière"],
     year: 2025,
+    description: "Paysage urbain aux encres douces.",
     featured: true,
   },
   {
