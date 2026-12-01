@@ -18,15 +18,17 @@ async function main() {
   ]);
 
   const passwordHash = await bcrypt.hash("demo1234", 10);
+  const adminEmail = (process.env.ADMIN_EMAIL ?? "admin@artofpaul.fr").toLowerCase();
+  const adminPasswordHash = await bcrypt.hash(process.env.ADMIN_PASSWORD ?? "demo1234", 10);
 
   const [adminUser, customerUser] = await Promise.all([
     prisma.user.upsert({
-      where: { email: "admin@artofpaul.fr" },
+      where: { email: adminEmail },
       update: {},
       create: {
         name: "Paul Atelier",
-        email: "admin@artofpaul.fr",
-        passwordHash,
+        email: adminEmail,
+        passwordHash: adminPasswordHash,
         roleId: adminRole.id,
       },
     }),

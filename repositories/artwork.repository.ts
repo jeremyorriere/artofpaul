@@ -1,6 +1,8 @@
 import { prisma, withPrismaFallback } from "@/lib/db";
 import { artworks, categories } from "@/lib/demo-data";
 import { slugify } from "@/lib/utils";
+import { findOrCreateCategoryId } from "@/repositories/category.repository";
+import type { ArtworkInput } from "@/schemas/admin";
 import type { ArtworkCard, CategoryOption } from "@/types/app";
 
 type ArtworkRecord = {
@@ -21,6 +23,20 @@ type CategoryRecord = {
   slug: string;
 };
 
+function toCard(record: ArtworkRecord): ArtworkCard {
+  return {
+    id: record.id,
+    title: record.title,
+    slug: record.slug,
+    imageUrl: record.coverImage,
+    category: record.category.name as ArtworkCard["category"],
+    tags: record.tags,
+    year: record.createdAt.getFullYear(),
+    description: record.description ?? undefined,
+    featured: record.featured,
+  };
+}
+
 export class ArtworkRepository {
   async listArtworks(): Promise<ArtworkCard[]> {
     return withPrismaFallback(
@@ -30,17 +46,7 @@ export class ArtworkRepository {
           orderBy: { createdAt: "desc" },
         })) as ArtworkRecord[];
 
-        return records.map((record) => ({
-          id: record.id,
-          title: record.title,
-          slug: record.slug,
-          imageUrl: record.coverImage,
-          category: record.category.name as ArtworkCard["category"],
-          tags: record.tags,
-          year: record.createdAt.getFullYear(),
-          description: record.description ?? undefined,
-          featured: record.featured,
-        }));
+        return records.map(toCard);
       },
       () => artworks,
     );
@@ -60,49 +66,25 @@ export class ArtworkRepository {
     );
   }
 
-  async createArtwork(data: {
-    title: string;
-    category: string;
-    imageUrl: string;
-    tags: string[];
-  }): Promise<ArtworkCard> {
+  async createArtwork(data: ArtworkInput): Promise<ArtworkCard> {
     return withPrismaFallback(
       async () => {
-        let categoryRecord = await prisma!.category.findFirst({
-          where: { name: data.category },
-        });
+        const categoryId = await findOrCreateCategoryId(data.category);
 
-        if (!categoryRecord) {
-          categoryRecord = await prisma!.category.create({
-            data: {
-              name: data.category,
-              slug: slugify(data.category),
-            },
-          });
-        }
-
-        const created = await prisma!.artwork.create({
+        const created = (await prisma!.artwork.create({
           data: {
             title: data.title,
             slug: `${slugify(data.title)}-${Date.now()}`,
+            description: data.description || null,
             coverImage: data.imageUrl,
             tags: data.tags,
-            categoryId: categoryRecord.id,
-            featured: false,
+            categoryId,
+            featured: data.featured,
           },
           include: { category: true },
-        });
+        })) as ArtworkRecord;
 
-        return {
-          id: created.id,
-          title: created.title,
-          slug: created.slug,
-          imageUrl: created.coverImage,
-          category: created.category.name as ArtworkCard["category"],
-          tags: created.tags,
-          year: created.createdAt.getFullYear(),
-          featured: created.featured,
-        };
+        return toCard(created);
       },
       () => ({
         id: crypto.randomUUID(),
@@ -112,75 +94,44 @@ export class ArtworkRepository {
         category: data.category as ArtworkCard["category"],
         tags: data.tags,
         year: new Date().getFullYear(),
-        featured: false,
+        description: data.description || undefined,
+        featured: data.featured,
       }),
     );
   }
 
-  async updateArtwork(
-    id: string,
-    data: Partial<{
-      title: string;
-      category: string;
-      imageUrl: string;
-      tags: string[];
-    }>,
-  ): Promise<ArtworkCard> {
+  async updateArtwork(id: string, data: ArtworkInput): Promise<ArtworkCard> {
     return withPrismaFallback(
       async () => {
-        let categoryId: string | undefined;
+        const categoryId = await findOrCreateCategoryId(data.category);
 
-        if (data.category) {
-          let categoryRecord = await prisma!.category.findFirst({
-            where: { name: data.category },
-          });
-
-          if (!categoryRecord) {
-            categoryRecord = await prisma!.category.create({
-              data: {
-                name: data.category,
-                slug: slugify(data.category),
-              },
-            });
-          }
-
-          categoryId = categoryRecord.id;
-        }
-
-        const updated = await prisma!.artwork.update({
+        const updated = (await prisma!.artwork.update({
           where: { id },
           data: {
             title: data.title,
-            slug: data.title ? `${slugify(data.title)}-${Date.now()}` : undefined,
+            description: data.description || null,
             coverImage: data.imageUrl,
             tags: data.tags,
             categoryId,
+            featured: data.featured,
           },
           include: { category: true },
-        });
+        })) as ArtworkRecord;
 
-        return {
-          id: updated.id,
-          title: updated.title,
-          slug: updated.slug,
-          imageUrl: updated.coverImage,
-          category: updated.category.name as ArtworkCard["category"],
-          tags: updated.tags,
-          year: updated.createdAt.getFullYear(),
-          featured: updated.featured,
-        };
+        return toCard(updated);
       },
-      async () => {
+      () => {
         const current = artworks.find((item) => item.id === id);
         return {
           id,
-          title: data.title ?? current?.title ?? "Œuvre",
-          slug: data.title ? `${slugify(data.title)}-${Date.now()}` : current?.slug ?? `oeuvre-${Date.now()}`,
-          imageUrl: data.imageUrl ?? current?.imageUrl ?? "/artwork-1.svg",
-          category: (data.category ?? current?.category ?? "Portrait") as ArtworkCard["category"],
-          tags: data.tags ?? current?.tags ?? [],
+          title: data.title,
+          slug: current?.slug ?? `${slugify(data.title)}-${Date.now()}`,
+          imageUrl: data.imageUrl,
+          category: data.category as ArtworkCard["category"],
+          tags: data.tags,
           year: current?.year ?? new Date().getFullYear(),
-          featured: current?.featured ?? false,
+          description: data.description || undefined,
+          featured: data.featured,
         };
       },
     );

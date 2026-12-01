@@ -67,6 +67,7 @@ export interface PricingRuleRecord {
   basePrice: number;
   extraPersonPrice: number;
   rushFee: number;
+  active?: boolean;
 }
 
 export interface OrderTimelineStep {
@@ -87,6 +88,17 @@ export interface OrderSummary {
     quantity: number;
     unitPrice: number;
   }>;
+}
+
+export interface AdminOrder extends OrderSummary {
+  kind: "custom" | "shop";
+  customerName?: string;
+  customerEmail?: string;
+  phone?: string;
+  shippingAddress?: string;
+  description?: string;
+  referenceImages: string[];
+  desiredDate?: string;
 }
 
 export interface DashboardMetric {

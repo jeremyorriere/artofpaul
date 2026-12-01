@@ -1,21 +1,15 @@
 import { NextResponse } from "next/server";
-import { AppError, handleApiError } from "@/lib/errors";
+import { revalidatePath } from "next/cache";
+import { parseJson, requireAdmin } from "@/lib/admin-auth";
+import { handleApiError } from "@/lib/errors";
 import { ArtworkRepository } from "@/repositories/artwork.repository";
-import type { ArtworkCard } from "@/types/app";
-
-type GalleryImagePayload = {
-  title?: string;
-  category?: ArtworkCard["category"] | string;
-  imageUrl?: string;
-  tags?: string | string[];
-};
+import { artworkInputSchema } from "@/schemas/admin";
 
 const artworkRepository = new ArtworkRepository();
 
 export async function GET() {
   try {
-    const artworks = await artworkRepository.listArtworks();
-    return NextResponse.json(artworks);
+    return NextResponse.json(await artworkRepository.listArtworks());
   } catch (error) {
     return handleApiError(error);
   }
@@ -23,32 +17,15 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as GalleryImagePayload;
+    await requireAdmin();
+    const data = await parseJson(request, artworkInputSchema);
+    const created = await artworkRepository.createArtwork(data);
 
-    if (!body.title || !body.category || !body.imageUrl) {
-      throw new AppError("Les champs titre, catégorie et image sont requis.", 422, "VALIDATION_ERROR");
-    }
-
-    let normalizedTags: string[] = [];
-    if (Array.isArray(body.tags)) {
-      normalizedTags = body.tags;
-    } else if (typeof body.tags === "string") {
-      normalizedTags = body.tags
-        .split(",")
-        .map((tag) => tag.trim())
-        .filter(Boolean);
-    }
-
-    const created = await artworkRepository.createArtwork({
-      title: body.title,
-      category: body.category as string,
-      imageUrl: body.imageUrl,
-      tags: normalizedTags,
-    });
+    revalidatePath("/galerie");
+    revalidatePath("/");
 
     return NextResponse.json(created, { status: 201 });
   } catch (error) {
     return handleApiError(error);
   }
 }
-

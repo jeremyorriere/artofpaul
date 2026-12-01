@@ -1,11 +1,15 @@
 import { NextResponse } from "next/server";
-import { pricingRules } from "@/lib/demo-data";
-import { AppError, handleApiError } from "@/lib/errors";
-import type { PricingRuleRecord } from "@/types/app";
+import { revalidatePath } from "next/cache";
+import { parseJson, requireAdmin } from "@/lib/admin-auth";
+import { handleApiError } from "@/lib/errors";
+import { PricingRepository } from "@/repositories/pricing.repository";
+import { pricingRuleInputSchema } from "@/schemas/admin";
+
+const pricingRepository = new PricingRepository();
 
 export async function GET() {
   try {
-    return NextResponse.json(pricingRules);
+    return NextResponse.json(await pricingRepository.listRules());
   } catch (error) {
     return handleApiError(error);
   }
@@ -13,25 +17,14 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as Partial<PricingRuleRecord>;
+    await requireAdmin();
+    const data = await parseJson(request, pricingRuleInputSchema);
+    const created = await pricingRepository.createRule(data);
 
-    if (!body.name || !body.format || !body.support) {
-      throw new AppError("Les champs nom, format et support sont requis.", 422, "VALIDATION_ERROR");
-    }
-
-    const created: PricingRuleRecord = {
-      id: crypto.randomUUID(),
-      name: body.name,
-      format: body.format,
-      support: body.support,
-      basePrice: Number(body.basePrice ?? 0),
-      extraPersonPrice: Number(body.extraPersonPrice ?? 0),
-      rushFee: Number(body.rushFee ?? 0),
-    };
+    revalidatePath("/commande");
 
     return NextResponse.json(created, { status: 201 });
   } catch (error) {
     return handleApiError(error);
   }
 }
-

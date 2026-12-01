@@ -1,8 +1,9 @@
 import { prisma, withPrismaFallback } from "@/lib/db";
 import { dashboardMetrics, dashboardSeries, orders } from "@/lib/demo-data";
 import { calculateCustomOrderPrice } from "@/lib/price";
-import { generateOrderNumber } from "@/lib/utils";
+import { generateOrderNumber, formatPrice } from "@/lib/utils";
 import type {
+  AdminOrder,
   CustomOrderPayload,
   DashboardMetric,
   DashboardSeriesPoint,
@@ -32,6 +33,21 @@ type OrderRecord = {
   createdAt: Date;
   estimatedDelivery?: Date | null;
   items: OrderItemRecord[];
+};
+
+type AdminOrderRecord = OrderRecord & {
+  notes: string | null;
+  customer: { name: string; email: string } | null;
+  customOrder: {
+    firstName: string;
+    lastName: string;
+    email: string;
+    phone: string | null;
+    shippingAddress: string | null;
+    description: string;
+    referenceImages: string[];
+    desiredDate: Date | null;
+  } | null;
 };
 
 type ProductSalesRecord = {
@@ -132,6 +148,53 @@ export class OrderRepository {
     );
   }
 
+  async listAllOrders(): Promise<AdminOrder[]> {
+    return withPrismaFallback<AdminOrder[]>(
+      async () => {
+        const records = (await prisma!.order.findMany({
+          include: { items: true, customOrder: true, customer: true },
+          orderBy: { createdAt: "desc" },
+        })) as AdminOrderRecord[];
+
+        return records.map((record) => ({
+          id: record.id,
+          number: record.number,
+          total: Number(record.total),
+          status: record.status as OrderSummary["status"],
+          createdAt: record.createdAt.toISOString(),
+          deliveryDate: record.estimatedDelivery?.toISOString(),
+          items: record.items.map((item) => ({
+            name: item.name,
+            quantity: item.quantity,
+            unitPrice: Number(item.unitPrice),
+          })),
+          kind: record.customOrder ? ("custom" as const) : ("shop" as const),
+          customerName: record.customOrder
+            ? `${record.customOrder.firstName} ${record.customOrder.lastName}`
+            : record.customer?.name,
+          customerEmail: record.customOrder?.email ?? record.customer?.email,
+          phone: record.customOrder?.phone ?? undefined,
+          shippingAddress: record.customOrder?.shippingAddress ?? undefined,
+          description: record.customOrder?.description ?? record.notes ?? undefined,
+          referenceImages: record.customOrder?.referenceImages ?? [],
+          desiredDate: record.customOrder?.desiredDate?.toISOString(),
+        }));
+      },
+      () => orders.map((order) => ({ ...order, kind: "shop" as const, referenceImages: [] })),
+    );
+  }
+
+  async updateOrderStatus(id: string, status: OrderSummary["status"]): Promise<boolean> {
+    return withPrismaFallback(
+      async () => {
+        await prisma!.order.update({ where: { id }, data: { status } });
+        await prisma!.customOrder.updateMany({ where: { orderId: id }, data: { status } });
+        return true;
+      },
+      () => true,
+    );
+  }
+
   async getDashboardData(): Promise<{
     metrics: DashboardMetric[];
     series: DashboardSeriesPoint[];
@@ -139,8 +202,12 @@ export class OrderRepository {
   }> {
     return withPrismaFallback(
       async () => {
-        const [orderCount, productSales] = await Promise.all([
-          prisma!.order.count(),
+        const [orderRows, artworkCount, productCount, productSales] = await Promise.all([
+          prisma!.order.findMany({ select: { total: true, status: true, createdAt: true } }) as Promise<
+            Array<{ total: number | string; status: string; createdAt: Date }>
+          >,
+          prisma!.artwork.count() as Promise<number>,
+          prisma!.product.count() as Promise<number>,
           prisma!.orderItem.groupBy({
             by: ["name"],
             _sum: { quantity: true },
@@ -149,15 +216,33 @@ export class OrderRepository {
           }) as Promise<ProductSalesRecord[]>,
         ]);
 
+        const revenue = orderRows.reduce((sum, row) => sum + Number(row.total), 0);
+        const toProcess = orderRows.filter((row) => row.status === "PENDING" || row.status === "IN_PROGRESS").length;
+
+        const now = new Date();
+        const series: DashboardSeriesPoint[] = Array.from({ length: 6 }, (_, offset) => {
+          const monthDate = new Date(now.getFullYear(), now.getMonth() - (5 - offset), 1);
+          const inMonth = orderRows.filter(
+            (row) =>
+              row.createdAt.getFullYear() === monthDate.getFullYear() &&
+              row.createdAt.getMonth() === monthDate.getMonth(),
+          );
+
+          return {
+            month: monthDate.toLocaleDateString("fr-FR", { month: "short" }).replace(".", ""),
+            revenue: inMonth.reduce((sum, row) => sum + Number(row.total), 0),
+            orders: inMonth.length,
+          };
+        });
+
         return {
           metrics: [
-            {
-              label: "Commandes",
-              value: orderCount.toString(),
-              delta: "Live",
-            },
+            { label: "Commandes", value: orderRows.length.toString(), delta: "Au total" },
+            { label: "Chiffre d’affaires", value: formatPrice(revenue), delta: "Commandes cumulées" },
+            { label: "À traiter", value: toProcess.toString(), delta: "En attente ou en cours" },
+            { label: "En ligne", value: `${artworkCount} dessins · ${productCount} produits`, delta: "Galerie et boutique" },
           ],
-          series: dashboardSeries,
+          series,
           topProducts: productSales.map((item) => ({ name: item.name, sales: item._sum.quantity ?? 0 })),
         };
       },
